@@ -155,9 +155,65 @@ class PlacesTests(unittest.TestCase):
         self.assertTrue(app.port_is_free(port))
 
 
+class UpdateTests(unittest.TestCase):
+    def api(self, updater):
+        api = app.Api(updater=updater)
+        window = mock.Mock()
+        api.attach(window)
+        return api, window
+
+    def test_offers_a_newer_release_installs_it_and_closes(self):
+        updater = mock.Mock()
+        updater.check.return_value = {"version": "2026.12.05.01", "url": "…"}
+
+        def install(info, progress):
+            progress("Downloading version 2026.12.05.01… 50%")
+            return "/Applications/New.app", True
+
+        updater.install.side_effect = install
+        api, window = self.api(updater)
+        self.assertEqual(api.check_update(), {"version": "2026.12.05.01"})
+        updater.check.assert_called_with(__version__)
+        self.assertEqual(api.install_update(), {"path": "/Applications/New.app", "replaced": True})
+        self.assertIn("setUpdateProgress(", window.evaluate_js.call_args[0][0])
+        self.assertEqual(api.relaunch, "/Applications/New.app")
+        window.destroy.assert_not_called()
+        api.finish_update()
+        window.destroy.assert_called_once()
+
+    def test_nothing_newer_or_no_internet(self):
+        updater = mock.Mock()
+        updater.check.return_value = None
+        api, _ = self.api(updater)
+        self.assertIsNone(api.check_update())
+        self.assertIn("error", api.install_update())
+        updater.check.side_effect = OSError("no internet")
+        self.assertIsNone(api.check_update())
+
+    def test_a_failed_update_leaves_the_window_open(self):
+        updater = mock.Mock()
+        updater.check.return_value = {"version": "2026.12.05.01"}
+        updater.install.side_effect = RuntimeError("The download didn't match")
+        api, window = self.api(updater)
+        api.check_update()
+        self.assertEqual(api.install_update(), {"error": "The download didn't match"})
+        self.assertIsNone(api.relaunch)
+        api.finish_update()
+        window.destroy.assert_not_called()
+
+    def test_the_page_has_the_button_and_asks_once_loaded(self):
+        with open(os.path.join(ROOT, "stitch_analyzer", "web", "index.html"), encoding="utf-8") as fh:
+            page = fh.read()
+        self.assertIn('id="updateBtn"', page)
+        self.assertIn("Click Here to Update to", page)
+        self.assertIn("pywebviewready", page)
+        self.assertIn("#C2410C", page)
+
+
 class SelfTestResultTests(unittest.TestCase):
     def answer(self, **kw):
-        got = {"formats": True, "readers": True, "page": True, "bridge": True, "version": __version__}
+        got = {"formats": True, "readers": True, "page": True, "bridge": True, "updater": True,
+               "version": __version__}
         got.update(kw)
         return json.dumps(got)
 

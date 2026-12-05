@@ -35,6 +35,15 @@ connection.
 Opening a file: drop it on the left panel, or click the panel to browse. Saving (an SVG of the preview,
 a converted file, the layering heatmap) asks where to put it.
 
+### Updates
+When a released build opens, it asks GitHub whether this project has a newer release (that request is all it
+sends; nothing about you or your files). If there is one, a bright orange **`Click Here to Update to <version>`**
+button appears at the top right. Clicking it downloads the release, checks it against the size and SHA-256 GitHub
+lists, puts it in place of the copy you're running, closes this one and starts the new one. If the app's
+folder can't be written to, the new version is saved in Downloads instead and the app tells you where. A run
+from source (`dev`) doesn't check. The first release with this has to be downloaded by hand; later ones update
+from the button.
+
 ### What's checked and what isn't
 | | |
 |---|---|
