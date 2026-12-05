@@ -32,3 +32,7 @@ This program includes third-party software:
 
 - IBM Plex fonts (stitch_analyzer/web/fonts/) — Copyright 2017 IBM Corp., with Reserved Font Name "Plex".
   Licensed under the SIL Open Font License, Version 1.1; the text is in stitch_analyzer/web/fonts/OFL.txt.
+
+- certifi (in the Windows download; Mozilla's list of root certificates, for the update button), version
+  2026.11.20, unchanged. Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/
+  Source: https://github.com/certifi/python-certifi

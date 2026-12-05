@@ -11,6 +11,9 @@ NAME = "OpenDecoDesk Stitch Analyzer"
 # The Mac app's version numbers come from __version__ (stamped by CI for a release, "dev" otherwise).
 SHORT_VERSION, BUNDLE_VERSION = bundle_versions(read_version(SPECPATH))
 
+if sys.platform == "win32":
+    import certifi  # noqa: F401  (the update check needs it: a Windows build without it must fail here)
+
 a = Analysis(["run.py"], pathex=["."], datas=[("stitch_analyzer/web", "web")])
 pyz = PYZ(a.pure)
 
