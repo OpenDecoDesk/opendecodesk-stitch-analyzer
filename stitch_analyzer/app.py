@@ -12,6 +12,7 @@ import threading
 from urllib.parse import quote
 
 from . import __version__
+from . import update
 
 log = logging.getLogger("stitch_analyzer")
 
@@ -107,9 +108,12 @@ def pick_port():
 class Api:
     """Called from the page as window.pywebview.api.<name>(...)."""
 
-    def __init__(self):
+    def __init__(self, updater=update):
         self._window = None
         self._last_dir = ""
+        self._updater = updater
+        self._update = None         # the newer release, once one is found
+        self.relaunch = None        # the new copy to start once the window has closed
 
     def attach(self, window):
         self._window = window
@@ -142,13 +146,50 @@ class Api:
         return {"saved": chosen}
 
 
+    def check_update(self):
+        """Is there a newer release? {"version": …} or None. Asked by the page once it has loaded; a
+        failure (no internet) only goes in the log."""
+        try:
+            self._update = self._updater.check(__version__)
+        except Exception as e:  # noqa: BLE001 — never worth interrupting anyone
+            log.info("update check failed: %s", e)
+            return None
+        return {"version": self._update["version"]} if self._update else None
+
+    def install_update(self):
+        """The page's update button: download the newer release and put it in place. Returns
+        {"path", "replaced"} or {"error": message}; the page then calls finish_update()."""
+        if not self._update:
+            return {"error": "There's no update to install."}
+        try:
+            path, replaced = self._updater.install(self._update, self._progress)
+        except RuntimeError as e:
+            return {"error": str(e)}
+        self.relaunch = path
+        return {"path": path, "replaced": replaced}
+
+    def finish_update(self):
+        """Closes the window; main() then starts the new copy (after this one has let go of its port, so
+        the new one keeps the saved settings)."""
+        if self.relaunch and self._window is not None:
+            self._window.destroy()
+
+    def _progress(self, message):
+        try:
+            self._window.evaluate_js(f"setUpdateProgress({json.dumps(message)})")
+        except Exception:  # noqa: BLE001 — the button's text is only a courtesy
+            pass
+
+
 # The page counts as working when its scripts, the format code, the readers and the save bridge are all there.
 SELF_TEST_JS = """JSON.stringify({
   formats: typeof convertToExplicit === 'function' && typeof loadDstBytes === 'function',
   readers: typeof loadEmbFile === 'function' && typeof StitchReaders === 'object' && StitchReaders.exts.length > 20,
   page: typeof exportConverted === 'function' && typeof saveDownload === 'function',
   version: (document.querySelector('.version-stamp') || {}).textContent || '',
-  bridge: !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_file)
+  bridge: !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_file),
+  updater: !!(window.pywebview && window.pywebview.api && window.pywebview.api.check_update)
+    && !!document.getElementById('updateBtn')
 })"""
 
 
@@ -160,7 +201,7 @@ def self_test_result(raw):
         return False, f"unexpected answer: {raw!r}"
     if not isinstance(got, dict):
         return False, f"unexpected answer: {raw!r}"
-    problems = [k for k in ("formats", "readers", "page", "bridge") if not got.get(k)]
+    problems = [k for k in ("formats", "readers", "page", "bridge", "updater") if not got.get(k)]
     if got.get("version") != __version__:
         problems.append(f"version {got.get('version')!r} != {__version__}")
     return (not problems), ("ok" if not problems else "failed: " + ", ".join(problems))
@@ -210,7 +251,13 @@ def main(argv=None):
     start = dict(private_mode=False, storage_path=storage, http_port=pick_port())
 
     if not args.self_test:
+        update.remove_replaced_copy()
         webview.start(**start)
+        if api.relaunch:
+            try:
+                update.launch(api.relaunch)
+            except RuntimeError as e:
+                log.error("%s", e)
         return
 
     outcome = {"ok": False, "message": "did not finish"}
