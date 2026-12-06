@@ -196,7 +196,10 @@ class UpdateTests(unittest.TestCase):
         updater.install.side_effect = RuntimeError("The download didn't match")
         api, window = self.api(updater)
         api.check_update()
-        self.assertEqual(api.install_update(), {"error": "The download didn't match"})
+        error = api.install_update()["error"]
+        self.assertIn("The download didn't match", error)
+        self.assertIn("antivirus", error, "says what may be blocking it")
+        self.assertIn("/releases/latest", error)
         self.assertIsNone(api.relaunch)
         api.finish_update()
         window.destroy.assert_not_called()
@@ -208,6 +211,11 @@ class UpdateTests(unittest.TestCase):
         self.assertIn("Click Here to Update to", page)
         self.assertIn("pywebviewready", page)
         self.assertIn("#C2410C", page)
+        # The startup check can be turned off, and is on unless it was.
+        self.assertIn('id="updateCheck"', page)
+        self.assertIn("Check for updates at startup", page)
+        self.assertIn("localStorage.getItem(UPDATE_CHECK_KEY) !== 'off'", page)
+        self.assertIn("if (updateCheck.checked) checkForUpdate();", page)
 
 
 class SelfTestResultTests(unittest.TestCase):
