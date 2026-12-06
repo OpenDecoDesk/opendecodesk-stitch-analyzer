@@ -16,6 +16,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && inputs.release && 'release' || github.run_id }}
   cancel-in-progress: false
 
+# Actions are fixed to a commit (the tag is in the comment) and the build's Python packages to their hashes
+# (build-requirements.txt): what goes into a release, which the apps' update button installs, can't change
+# under it.
 permissions:
   contents: read
 
@@ -26,11 +29,11 @@ jobs:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: "22"
       - name: Python tests
@@ -47,7 +50,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - id: version
         env:
           RELEASE: ${{ inputs.release && github.ref == 'refs/heads/main' }}
@@ -68,8 +71,8 @@ jobs:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
       - name: Stamp the version
@@ -78,7 +81,8 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: python scripts/release_version.py stamp "$VERSION"
-      - run: python -m pip install pyinstaller==6.22.3 -r requirements.txt
+      # proxy-tools (for pywebview) comes only as source: the one package built here, from its hashed source.
+      - run: 'python -m pip install --require-hashes --only-binary :all: --no-binary proxy-tools -r build-requirements.txt'
       - run: pyinstaller --noconfirm opendecodesk-stitch-analyzer.spec
       - name: Self-test the macOS app
         if: runner.os == 'macOS'
@@ -96,7 +100,7 @@ jobs:
       - name: Zip the macOS app
         if: runner.os == 'macOS'
         run: cd dist && ditto -c -k --keepParent "OpenDecoDesk Stitch Analyzer.app" "OpenDecoDesk-Stitch-Analyzer-macOS-AppleSilicon.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: OpenDecoDesk-Stitch-Analyzer-${{ runner.os }}
           path: |
@@ -114,7 +118,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
