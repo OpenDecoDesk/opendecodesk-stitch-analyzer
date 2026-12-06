@@ -173,7 +173,7 @@ stay the same from one release to the next.
 
 ## Build the apps yourself
 ```bash
-python3 -m pip install pyinstaller -r requirements.txt
+python3 -m pip install --require-hashes -r build-requirements.txt
 pyinstaller --noconfirm opendecodesk-stitch-analyzer.spec
 ```
 

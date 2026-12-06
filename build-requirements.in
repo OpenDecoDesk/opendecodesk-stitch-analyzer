@@ -1,0 +1,4 @@
+# The build's own packages (see build-requirements.txt).
+pyinstaller==6.22.3
+pywebview==6.2.1
+certifi==2026.11.20
