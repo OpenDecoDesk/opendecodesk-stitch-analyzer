@@ -164,7 +164,7 @@ class Api:
         try:
             path, replaced = self._updater.install(self._update, self._progress)
         except RuntimeError as e:
-            return {"error": str(e)}
+            return {"error": update.failure_message(e)}
         self.relaunch = path
         return {"path": path, "replaced": replaced}
 
@@ -189,7 +189,7 @@ SELF_TEST_JS = """JSON.stringify({
   version: (document.querySelector('.version-stamp') || {}).textContent || '',
   bridge: !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_file),
   updater: !!(window.pywebview && window.pywebview.api && window.pywebview.api.check_update)
-    && !!document.getElementById('updateBtn')
+    && !!document.getElementById('updateBtn') && !!document.getElementById('updateCheck')
 })"""
 
 

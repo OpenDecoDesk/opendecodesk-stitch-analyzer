@@ -158,6 +158,17 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .update-btn:hover:not(:disabled) { background: #9A3412; }
 .update-btn:disabled { background: #6B7280; box-shadow: none; cursor: progress; }
 .update-btn[hidden] { display: none; }
+/* Whether the desktop app asks for a newer release each time it opens (shown only there). */
+.update-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.update-check[hidden] { display: none; }
 
 .theme-btn {
   width: 32px; height: 32px;
@@ -1079,6 +1090,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   </div>
   <div class="header-right">
     <button class="update-btn" id="updateBtn" type="button" hidden></button>
+    <label class="update-check" id="updateCheckLabel" hidden><input type="checkbox" id="updateCheck"> Check for updates at startup</label>
     <div class="status-pill" id="statusPill">
       <span class="status-dot"></span>
       <span id="statusText">Drop a file to begin</span>
@@ -5033,7 +5045,15 @@ document.getElementById('copySvgBtn').addEventListener('click', async () => {
 // new one (window.pywebview.api.check_update / install_update / finish_update). Opened in a plain browser,
 // or from source ("dev"), there's no button.
 const updateBtn = document.getElementById('updateBtn');
-let updateOffer = null;
+let updateOffer = null, updateAsking = false;
+// The tick box beside it: whether to ask each time the app opens (on unless turned off). Ticking it asks now.
+const UPDATE_CHECK_KEY = 'odd-check-updates';
+const updateCheck = document.getElementById('updateCheck');
+updateCheck.checked = (() => { try { return localStorage.getItem(UPDATE_CHECK_KEY) !== 'off'; } catch (_) { return true; } })();
+updateCheck.addEventListener('change', () => {
+  try { localStorage.setItem(UPDATE_CHECK_KEY, updateCheck.checked ? 'on' : 'off'); } catch (_) {}
+  if (updateCheck.checked) checkForUpdate();
+});
 
 function setUpdateProgress(message) {
   if (updateBtn.disabled) updateBtn.textContent = message;
@@ -5041,8 +5061,9 @@ function setUpdateProgress(message) {
 
 async function checkForUpdate() {
   const api = window.pywebview && window.pywebview.api;
-  if (!api || !api.check_update || updateOffer) return;
-  updateOffer = await api.check_update();
+  if (!api || !api.check_update || updateOffer || updateAsking) return;
+  updateAsking = true;
+  try { updateOffer = await api.check_update(); } finally { updateAsking = false; }
   if (!updateOffer) return;
   updateBtn.textContent = `Click Here to Update to ${updateOffer.version}`;
   updateBtn.hidden = false;
@@ -5067,8 +5088,14 @@ updateBtn.addEventListener('click', async () => {
   api.finish_update();
 });
 
-window.addEventListener('pywebviewready', checkForUpdate);
-if (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) checkForUpdate();
+function startUpdates() {
+  const api = window.pywebview && window.pywebview.api;
+  if (!api || !api.check_update) return;
+  document.getElementById('updateCheckLabel').hidden = false;
+  if (updateCheck.checked) checkForUpdate();
+}
+window.addEventListener('pywebviewready', startUpdates);
+if (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) startUpdates();
 
 // ── Saving files ──────────────────────────────────────────────────────────────
 // In the desktop app this opens the native save dialog (window.pywebview.api.save_file);
